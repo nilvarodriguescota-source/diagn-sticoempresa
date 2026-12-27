@@ -23,5 +23,6 @@ Os clientes ficam guardados só no navegador em uso. Em **Meus clientes** há c�
 - `npm run gerar` gera de novo o arquivo HTML. Rode depois de qualquer mudança.
 - `npm test` roda os testes. `test/diagnostico.test.ts` compara o cálculo com a planilha em 64 cenários fictícios. Se as fórmulas da planilha mudarem, gere os cenários com `python3 scripts/cenarios.py PLANILHA.xlsx`.
 - O ponto de virada entre Real e Presumido, o teste de cenários e os alertas são acréscimos do sistema; não existem na planilha.
+- No Netlify, `netlify.toml` publica só o arquivo HTML, como página inicial. Rode `npm run gerar` antes de enviar mudanças.
 - A marca fica em `marca/`; contatos e CNPJ do relatório, em `app/marca.ts`.
 - Dados de clientes não entram neste repositório: planilhas, cópias de segurança e PDFs são ignorados pelo Git.
