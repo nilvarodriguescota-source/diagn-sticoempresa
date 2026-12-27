@@ -1,4 +1,4 @@
-/** Tela do diagnóstico: etapas de preenchimento, resultado ao vivo, clientes salvos e relatório. */
+/** Tela do diagnóstico: etapas de preenchimento, resultado ao vivo, dados guardados no navegador e relatório. */
 import { calcular, entradaVazia, parametrosPadrao, PERIODOS, REGIMES, type Entrada, type Parametros, type Resultado } from "../src/calculo.js";
 import { gravarCampo, lerCampo } from "../src/importar.js";
 import { montarParecer, NOME, pct, reais, textoVirada } from "../src/parecer.js";
@@ -74,18 +74,15 @@ function carregar() {
   } catch { memoria = false; }
 }
 const temDados = () => cliente.entrada.empresa.trim() !== "" || Object.values(cliente.entrada.receitas).some((v) => v > 0);
-function salvar(alterou = true) {
+function salvar() {
   if (temDados()) {
-    if (alterou) cliente.atualizado = new Date().toISOString();
+    cliente.atualizado = new Date().toISOString();
     if (!clientes.some((c) => c.id === cliente.id)) clientes.unshift(cliente);
   }
   try { localStorage.setItem(CHAVE, JSON.stringify({ clientes, responsavel, aberto: cliente.id })); }
-  catch { if (memoria) { memoria = false; avisar("Este navegador não permite salvar os clientes. Use a cópia de segurança em Meus clientes."); } }
+  catch { if (memoria) { memoria = false; avisar("Este navegador não permite guardar os dados. Gere o relatório antes de fechar a página."); } }
 }
 function avisar(t: string) { const el = $("aviso"); el.textContent = t; el.hidden = false; clearTimeout((avisar as any).t); (avisar as any).t = setTimeout(() => (el.hidden = true), 6000); }
-function baixar(nome: string, conteudo: string) {
-  const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([conteudo], { type: "application/json" })); l.download = nome; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000);
-}
 
 // ---------- Campos ----------
 const raiz = () => ({ e: cliente.entrada, p: cliente.parametros, responsavel });
@@ -169,37 +166,6 @@ function diagnostico() {
   ${quadro("O que o cliente paga de fato", "Venda de R$ 1.000,00, regra de março de 2027 em diante", `${tabelaMil(e, p, r)}`, true)}</div>`;
 }
 function ir(n: number) { etapa = Math.max(0, Math.min(ETAPAS.length, n)); desenharEtapas(); desenharFormulario(); atualizar(); window.scrollTo({ top: 0 }); }
-function abrir(c: Cliente, n = 0) { cliente = c; salvar(false); ir(n); }
-
-// ---------- Clientes ----------
-function desenharLista() {
-  const d = $<HTMLDialogElement>("lista");
-  d.innerHTML = `<div class="lista-topo"><h2>Meus clientes</h2><button type="button" data-lista="fechar" aria-label="Fechar">✕</button></div>
-  ${clientes.length ? `<ul>${clientes.map((c) => { const r = calcular(c.entrada, c.parametros); return `<li><button type="button" data-lista="abrir" data-id="${esc(c.id)}"><strong>${esc(c.entrada.empresa || "Sem nome")}</strong><small>${r.situacao === "OK" ? `${NOME[r.melhor!.regime]} · receita de ${reais(r.receita)}` : "Dados incompletos"}${c.atualizado ? ` · ${new Date(c.atualizado).toLocaleDateString("pt-BR")}` : ""}</small></button><button type="button" data-lista="excluir" data-id="${esc(c.id)}">Excluir</button></li>`; }).join("")}</ul>` : "<p>Nenhum cliente salvo ainda. Os dados são guardados sozinhos enquanto você preenche.</p>"}
-  <p class="nota">Os clientes ficam só neste navegador. Faça uma cópia de segurança para guardar ou levar para outro computador.</p><div class="navegar"><button type="button" data-lista="restaurar">Restaurar cópia</button><button type="button" class="verde" data-lista="copia"${clientes.length ? "" : " disabled"}>Baixar cópia de segurança</button></div>`;
-  if (!d.open) d.showModal();
-}
-$("lista").addEventListener("click", (ev) => {
-  const d = $<HTMLDialogElement>("lista"), b = (ev.target as HTMLElement).closest<HTMLElement>("[data-lista]");
-  if (!b) { if (ev.target === d) d.close(); return; }
-  const c = clientes.find((x) => x.id === b.dataset.id);
-  if (b.dataset.lista === "fechar") d.close();
-  if (b.dataset.lista === "abrir" && c) { d.close(); abrir(c, 4); }
-  if (b.dataset.lista === "excluir" && c && confirm(`Excluir ${c.entrada.empresa || "este cliente"}? Não é possível desfazer.`)) { clientes = clientes.filter((x) => x !== c); if (cliente === c) { cliente = novo(); ir(0); } salvar(false); desenharLista(); }
-  if (b.dataset.lista === "copia") baixar(`clientes-diagnostico-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ clientes, responsavel }, null, 1));
-  if (b.dataset.lista === "restaurar") { d.close(); $("arquivo").click(); }
-});
-$<HTMLInputElement>("arquivo").addEventListener("change", async (ev) => {
-  const inp = ev.target as HTMLInputElement, arq = inp.files?.[0]; if (!arq) return;
-  try {
-    if (!/\.json$/i.test(arq.name)) throw new Error("Escolha o arquivo .json da cópia de segurança.");
-    const lidos: Cliente[] = (JSON.parse(await arq.text()).clientes ?? []).map(normalizar).filter(Boolean);
-    if (!lidos.length) throw new Error("A cópia de segurança não tem clientes.");
-    const ids = new Set(lidos.map((x) => x.id)); clientes = [...lidos, ...clientes.filter((x) => !ids.has(x.id))];
-    cliente = lidos[0]!; salvar(false); ir(4); desenharLista(); avisar(`${lidos.length} cliente(s) restaurado(s).`);
-  } catch (x) { avisar(x instanceof SyntaxError ? "O arquivo da cópia de segurança está danificado." : x instanceof Error ? x.message : "Não foi possível ler o arquivo."); }
-  inp.value = "";
-});
 
 // ---------- Relatório ----------
 const TITULO = document.title;
@@ -217,8 +183,6 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.etapa) ir(Number(b.dataset.etapa));
   if (b.dataset.atalho) { const [i, j] = b.dataset.atalho.split(".").map(Number); for (const [c, v] of Object.entries(ETAPAS[etapa]!.blocos[i!]!.atalhos![j!]!.v)) { gravar(c, v); const el = document.querySelector<HTMLInputElement>(`[data-campo="${c}"]`); if (el) el.value = formatar(campos.get(c)!, v); } salvar(); atualizar(); }
   switch (b.dataset.acao) {
-    case "novo": abrir(novo()); $("c-e-empresa").focus(); break;
-    case "clientes": desenharLista(); break;
     case "relatorio": abrirRelatorio(); break;
     case "fechar": fecharRelatorio(); break;
     case "pdf": window.print(); break;
