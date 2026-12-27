@@ -1,0 +1,8 @@
+node_modules/
+dist/
+__pycache__/
+
+# Dados de clientes
+*.xlsx
+*.pdf
+clientes-diagnostico-*.json
