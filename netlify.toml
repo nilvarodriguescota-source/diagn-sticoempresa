@@ -1,0 +1,4 @@
+# Publica só o sistema pronto, como página inicial do site.
+[build]
+  command = "mkdir -p publicar && cp Diagnostico-Tributario-2027.html publicar/index.html"
+  publish = "publicar"
