@@ -207,7 +207,7 @@ function abrirRelatorio() {
   const falta = pendencia(calcular(cliente.entrada, cliente.parametros));
   if (falta) { avisar(falta); return; }
   $("paginas").innerHTML = montarRelatorio(cliente.entrada, cliente.parametros, { responsavel, data: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) });
-  $("sistema").hidden = true; $("relatorio").hidden = false; document.title = `Diagnóstico Tributário 2027 - ${cliente.entrada.empresa || "Cliente"}`; window.scrollTo({ top: 0 });
+  $("sistema").hidden = true; $("relatorio").hidden = false; document.title = `Diagnóstico Tributário - ${cliente.entrada.empresa || "Cliente"}`; window.scrollTo({ top: 0 });
 }
 function fecharRelatorio() { $("relatorio").hidden = true; $("sistema").hidden = false; $("paginas").innerHTML = ""; document.title = TITULO; }
 

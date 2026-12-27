@@ -122,8 +122,8 @@ export function montarRelatorio(e: Entrada, p: Parametros, id: Identificacao): s
 
   const total = paginas.length + 1;
   const capa = `<section class="pagina capa"><img class="marca-dagua" src="${imagens.corujaNegativa}" alt=""><div class="capa-topo"><img src="${imagens.corujaNegativa}" alt=""><img src="${imagens.assinaturaNegativa}" alt="Sabores Estratégicos"></div>
-    <div class="capa-meio"><span>Planejamento tributário</span><h1>Diagnóstico<br>Tributário 2027</h1><i></i><h2>${nome}</h2><p>${esc(e.atividade)}</p></div>
+    <div class="capa-meio"><span>Planejamento tributário</span><h1>Diagnóstico<br>Tributário</h1><i></i><h2>${nome}</h2><p>${esc(e.atividade)}</p></div>
     <div class="capa-pe"><div><span>Data</span>${esc(id.data)}</div>${id.responsavel ? `<div><span>Responsável</span>${esc(id.responsavel)}</div>` : ""}<div><span>Contato</span>${esc(ct.emailSuporte ?? "")}<br>@${esc(ct.instagram ?? "")}</div></div></section>`;
-  return capa + paginas.map((x, i) => `${x}<footer><span>Sabores Estratégicos · ${i === paginas.length - 1 ? `${esc(em.razaoSocial)} · CNPJ ${esc(em.cnpj)}` : "Diagnóstico Tributário 2027"}</span><span>${i + 2} de ${total}</span></footer></section>`).join("");
+  return capa + paginas.map((x, i) => `${x}<footer><span>Sabores Estratégicos · ${i === paginas.length - 1 ? `${esc(em.razaoSocial)} · CNPJ ${esc(em.cnpj)}` : "Diagnóstico Tributário"}</span><span>${i + 2} de ${total}</span></footer></section>`).join("");
 }
 export { REGIMES };
