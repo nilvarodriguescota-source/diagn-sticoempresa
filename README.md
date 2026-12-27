@@ -8,7 +8,9 @@ Sistema de diagnóstico rápido, com base na planilha "Planejamento Tributário 
 2. Veja o resultado em **Diagnóstico**.
 3. Clique em **Gerar relatório**, depois em **Salvar em PDF**, e escolha "Salvar como PDF" na janela de impressão.
 
-Os clientes ficam guardados só no navegador em uso. Em **Meus clientes** há cópia de segurança para guardar ou levar para outro computador.
+A ferramenta é usada pela própria empresa. O preenchimento fica guardado só no navegador em uso e reaparece na próxima visita; nada é enviado para fora.
+
+Cada relatório gerado com dados diferentes vira uma nova versão da empresa em **Meus relatórios**. Dali é possível abrir de novo, salvar em PDF ou usar os dados daquela versão para outro teste. O sistema guarda os dados, não o arquivo PDF, e monta o relatório outra vez ao abrir.
 
 ## Manutenção
 
