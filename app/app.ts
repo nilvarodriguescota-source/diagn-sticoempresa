@@ -3,7 +3,6 @@ import { calcular, entradaVazia, parametrosPadrao, PERIODOS, REGIMES, type Entra
 import { gravarCampo, lerCampo } from "../src/importar.js";
 import { montarParecer, NOME, pct, reais, textoVirada } from "../src/parecer.js";
 import { esc, graficoCascata, graficoComposicao, graficoGrupos, graficoParcelaPj, graficoRegimes, graficoVirada, definirLargura } from "./graficos.js";
-import { lerPlanilha } from "./leitor-xlsx.js";
 import { cartoes, listaPontos, montarRelatorio, tabelaCenarios, tabelaMil, tabelaTributos } from "./relatorio.js";
 
 interface Cliente { id: string; atualizado: string; entrada: Entrada; parametros: Parametros }
@@ -193,12 +192,11 @@ $("lista").addEventListener("click", (ev) => {
 $<HTMLInputElement>("arquivo").addEventListener("change", async (ev) => {
   const inp = ev.target as HTMLInputElement, arq = inp.files?.[0]; if (!arq) return;
   try {
-    if (/\.json$/i.test(arq.name)) {
-      const lidos: Cliente[] = (JSON.parse(await arq.text()).clientes ?? []).map(normalizar).filter(Boolean);
-      if (!lidos.length) throw new Error("A cópia de segurança não tem clientes.");
-      const ids = new Set(lidos.map((x) => x.id)); clientes = [...lidos, ...clientes.filter((x) => !ids.has(x.id))];
-      cliente = lidos[0]!; salvar(false); ir(4); desenharLista(); avisar(`${lidos.length} cliente(s) restaurado(s).`);
-    } else { const c = { ...novo(), ...lerPlanilha(new Uint8Array(await arq.arrayBuffer())) }; cliente = c; salvar(); ir(4); avisar("Planilha importada. Confira os dados nas etapas."); }
+    if (!/\.json$/i.test(arq.name)) throw new Error("Escolha o arquivo .json da cópia de segurança.");
+    const lidos: Cliente[] = (JSON.parse(await arq.text()).clientes ?? []).map(normalizar).filter(Boolean);
+    if (!lidos.length) throw new Error("A cópia de segurança não tem clientes.");
+    const ids = new Set(lidos.map((x) => x.id)); clientes = [...lidos, ...clientes.filter((x) => !ids.has(x.id))];
+    cliente = lidos[0]!; salvar(false); ir(4); desenharLista(); avisar(`${lidos.length} cliente(s) restaurado(s).`);
   } catch (x) { avisar(x instanceof SyntaxError ? "O arquivo da cópia de segurança está danificado." : x instanceof Error ? x.message : "Não foi possível ler o arquivo."); }
   inp.value = "";
 });
@@ -209,7 +207,7 @@ function abrirRelatorio() {
   const falta = pendencia(calcular(cliente.entrada, cliente.parametros));
   if (falta) { avisar(falta); return; }
   $("paginas").innerHTML = montarRelatorio(cliente.entrada, cliente.parametros, { responsavel, data: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) });
-  $("sistema").hidden = true; $("relatorio").hidden = false; document.title = `Diagnóstico Tributário 2027 - ${cliente.entrada.empresa || "Cliente"}`; window.scrollTo({ top: 0 });
+  $("sistema").hidden = true; $("relatorio").hidden = false; document.title = `Diagnóstico Tributário - ${cliente.entrada.empresa || "Cliente"}`; window.scrollTo({ top: 0 });
 }
 function fecharRelatorio() { $("relatorio").hidden = true; $("sistema").hidden = false; $("paginas").innerHTML = ""; document.title = TITULO; }
 
@@ -221,7 +219,6 @@ document.addEventListener("click", (ev) => {
   switch (b.dataset.acao) {
     case "novo": abrir(novo()); $("c-e-empresa").focus(); break;
     case "clientes": desenharLista(); break;
-    case "importar": $("arquivo").click(); break;
     case "relatorio": abrirRelatorio(); break;
     case "fechar": fecharRelatorio(); break;
     case "pdf": window.print(); break;
