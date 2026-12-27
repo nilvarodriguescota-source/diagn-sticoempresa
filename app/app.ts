@@ -1,17 +1,19 @@
-/** Tela do diagnóstico: etapas de preenchimento, resultado ao vivo, dados guardados no navegador e relatório. */
+/** Tela do diagnóstico: etapas de preenchimento, resultado ao vivo, relatório e versões salvas em Meus relatórios. */
 import { calcular, entradaVazia, parametrosPadrao, PERIODOS, REGIMES, type Entrada, type Parametros, type Resultado } from "../src/calculo.js";
 import { gravarCampo, lerCampo } from "../src/importar.js";
 import { montarParecer, NOME, pct, reais, textoVirada } from "../src/parecer.js";
 import { esc, graficoCascata, graficoComposicao, graficoGrupos, graficoParcelaPj, graficoRegimes, graficoVirada, definirLargura } from "./graficos.js";
 import { cartoes, listaPontos, montarRelatorio, tabelaCenarios, tabelaMil, tabelaTributos } from "./relatorio.js";
 
-interface Cliente { id: string; atualizado: string; entrada: Entrada; parametros: Parametros }
+interface Analise { entrada: Entrada; parametros: Parametros }
+/** Relatório já gerado: guarda os dados usados, que bastam para montar o mesmo relatório de novo. */
+interface Relatorio extends Analise { id: string; versao: number; data: string; responsavel: string }
 type Tipo = "dinheiro" | "pct" | "numero" | "texto" | "opcao" | "simnao";
 interface Campo { c: string; r: string; t: Tipo; d?: string; op?: readonly string[] }
 interface Bloco { titulo: string; nota?: string; campos: Campo[]; soma?: "dinheiro" | "cem" | "ate100"; atalhos?: { nome: string; v: Record<string, number> }[]; fechado?: boolean }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const CHAVE = "sabores-diagnostico-2027";
+const CHAVE = "sabores-diagnostico", CHAVE_ANTIGA = "sabores-diagnostico-2027";
 const m = (c: string, r: string, d?: string): Campo => ({ c: `e.${c}`, r, t: "dinheiro", d });
 const q = (c: string, r: string, d?: string): Campo => ({ c: `e.${c}`, r, t: "pct", d });
 const a = (c: string, r: string, d?: string): Campo => ({ c: `p.${c}`, r, t: "pct", d });
@@ -56,31 +58,56 @@ const ETAPAS: { nome: string; blocos: Bloco[] }[] = [
 ];
 
 // ---------- Dados ----------
-const novo = (): Cliente => ({ id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, atualizado: "", entrada: entradaVazia(), parametros: parametrosPadrao() });
-let clientes: Cliente[] = [], cliente = novo(), responsavel = "", etapa = 0, memoria = true;
+const novo = (): Analise => ({ entrada: entradaVazia(), parametros: parametrosPadrao() });
+const novoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+/** `versoes` guarda o último número usado por empresa: excluir um relatório não libera o número dele. */
+let cliente = novo(), relatorios: Relatorio[] = [], versoes: Record<string, number> = {}, responsavel = "", etapa = 0, memoria = true;
 /** Completa dados salvos por versões anteriores e descarta tipos inesperados. */
-function normalizar(x: any): Cliente | null {
+function normalizar(x: any): Analise | null {
   if (!x || typeof x !== "object" || !x.entrada || !x.parametros) return null;
   const juntar = (base: any, v: any): any => Array.isArray(base) ? base.map((b, i) => juntar(b, v?.[i])) : base && typeof base === "object" ? Object.fromEntries(Object.entries(base).map(([k, b]) => [k, juntar(b, v?.[k])])) : typeof v === typeof base && (typeof v !== "number" || Number.isFinite(v)) ? v : base;
   const b = novo(), entrada = juntar(b.entrada, x.entrada) as Entrada;
   if (!REGIMES.includes(entrada.regimeAtual)) entrada.regimeAtual = "LUCRO PRESUMIDO";
   if (!PERIODOS.includes(entrada.periodo)) entrada.periodo = "Ano 2027";
-  return { id: typeof x.id === "string" ? x.id : b.id, atualizado: typeof x.atualizado === "string" ? x.atualizado : "", entrada, parametros: juntar(b.parametros, x.parametros) };
+  return { entrada, parametros: juntar(b.parametros, x.parametros) };
+}
+const empresaDe = (a: Analise) => a.entrada.empresa.trim().replace(/\s+/g, " ");
+const chaveEmpresa = (a: Analise) => empresaDe(a).toLocaleLowerCase("pt-BR");
+const texto = (a: Analise) => JSON.stringify([a.entrada, a.parametros]);
+const copiar = (a: Analise): Analise => structuredClone({ entrada: a.entrada, parametros: a.parametros });
+function guardar(a: Analise, resp: string, data: string): Relatorio {
+  const k = chaveEmpresa(a), versao = versoes[k] = (versoes[k] ?? 0) + 1, r = { ...copiar(a), id: novoId(), versao, data, responsavel: resp };
+  relatorios.unshift(r); return r;
 }
 function carregar() {
   try {
     const d = JSON.parse(localStorage.getItem(CHAVE) ?? "null");
-    if (d) { clientes = (d.clientes ?? []).map(normalizar).filter(Boolean); responsavel = String(d.responsavel ?? ""); cliente = clientes.find((c) => c.id === d.aberto) ?? cliente; }
+    if (d) {
+      cliente = normalizar(d.atual) ?? cliente; responsavel = String(d.responsavel ?? "");
+      for (const x of d.relatorios ?? []) {
+        const a = normalizar(x); if (!a || !(x.versao > 0)) continue;
+        relatorios.push({ ...a, id: String(x.id), versao: x.versao, data: String(x.data), responsavel: String(x.responsavel ?? "") });
+        const k = chaveEmpresa(a); versoes[k] = Math.max(versoes[k] ?? 0, x.versao, Number(d.versoes?.[k]) || 0);
+      }
+      for (const [k, v] of Object.entries(d.versoes ?? {})) versoes[k] = Math.max(versoes[k] ?? 0, Number(v) || 0);
+      return;
+    }
+    // Clientes salvos antes de existir Meus relatórios: entram como relatórios. O registro antigo não é apagado.
+    const v = JSON.parse(localStorage.getItem(CHAVE_ANTIGA) ?? "null");
+    if (!v) return;
+    responsavel = String(v.responsavel ?? "");
+    for (const x of [...(v.clientes ?? [])].reverse()) {
+      const a = normalizar(x); if (!a) continue;
+      if (x.id === v.aberto) cliente = copiar(a);
+      if (empresaDe(a) && calcular(a.entrada, a.parametros).situacao === "OK") guardar(a, responsavel, x.atualizado || new Date().toISOString());
+    }
+    salvar();
   } catch { memoria = false; }
 }
 const temDados = () => cliente.entrada.empresa.trim() !== "" || Object.values(cliente.entrada.receitas).some((v) => v > 0);
 function salvar() {
-  if (temDados()) {
-    cliente.atualizado = new Date().toISOString();
-    if (!clientes.some((c) => c.id === cliente.id)) clientes.unshift(cliente);
-  }
-  try { localStorage.setItem(CHAVE, JSON.stringify({ clientes, responsavel, aberto: cliente.id })); }
-  catch { if (memoria) { memoria = false; avisar("Este navegador não permite guardar os dados. Gere o relatório antes de fechar a página."); } }
+  try { localStorage.setItem(CHAVE, JSON.stringify({ atual: cliente, responsavel, relatorios, versoes })); }
+  catch { if (memoria) { memoria = false; avisar("Este navegador não permite guardar os dados. Salve o relatório em PDF antes de fechar a página."); } }
 }
 function avisar(t: string) { const el = $("aviso"); el.textContent = t; el.hidden = false; clearTimeout((avisar as any).t); (avisar as any).t = setTimeout(() => (el.hidden = true), 6000); }
 
@@ -169,13 +196,46 @@ function ir(n: number) { etapa = Math.max(0, Math.min(ETAPAS.length, n)); desenh
 
 // ---------- Relatório ----------
 const TITULO = document.title;
-function abrirRelatorio() {
+const dia = (d: string, mes: "long" | "2-digit") => { const x = new Date(d); return Number.isNaN(+x) ? "" : x.toLocaleDateString("pt-BR", { day: "numeric", month: mes, year: "numeric" }); };
+function mostrarRelatorio(r: Relatorio) {
+  $("paginas").innerHTML = montarRelatorio(r.entrada, r.parametros, { responsavel: r.responsavel, data: dia(r.data, "long"), versao: r.versao });
+  $("sistema").hidden = true; $("relatorio").hidden = false; document.title = `Diagnóstico Tributário - ${empresaDe(r)} - Versão ${r.versao}`; window.scrollTo({ top: 0 });
+}
+/** Gera o relatório dos dados atuais. Dados iguais aos de um relatório salvo reabrem a mesma versão. */
+function gerarRelatorio() {
   const falta = pendencia(calcular(cliente.entrada, cliente.parametros));
   if (falta) { avisar(falta); return; }
-  $("paginas").innerHTML = montarRelatorio(cliente.entrada, cliente.parametros, { responsavel, data: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) });
-  $("sistema").hidden = true; $("relatorio").hidden = false; document.title = `Diagnóstico Tributário - ${cliente.entrada.empresa || "Cliente"}`; window.scrollTo({ top: 0 });
+  if (!empresaDe(cliente)) { ir(0); $("c-e-empresa").focus(); avisar("Informe o nome da empresa. Ele identifica o relatório salvo."); return; }
+  let r = relatorios.find((x) => x.responsavel === responsavel && texto(x) === texto(cliente));
+  if (!r) { r = guardar(cliente, responsavel, new Date().toISOString()); salvar(); if (memoria) avisar(`Versão ${r.versao} salva em Meus relatórios.`); }
+  mostrarRelatorio(r);
 }
 function fecharRelatorio() { $("relatorio").hidden = true; $("sistema").hidden = false; $("paginas").innerHTML = ""; document.title = TITULO; }
+
+// ---------- Meus relatórios ----------
+function desenharLista() {
+  const d = $<HTMLDialogElement>("lista");
+  d.innerHTML = `<div class="lista-topo"><h2>Meus relatórios</h2><button type="button" data-lista="fechar" aria-label="Fechar">✕</button></div>
+  ${relatorios.length ? `<ul>${relatorios.map((x) => { const r = calcular(x.entrada, x.parametros), nome = `${empresaDe(x)}, versão ${x.versao}`, de = (acao: string) => `data-lista="${acao}" data-id="${esc(x.id)}" aria-label="${acao === "usar" ? "Editar dados" : acao === "abrir" ? "Abrir" : "Excluir"}: ${esc(nome)}"`;
+    return `<li><div><strong>${esc(empresaDe(x))} <em>Versão ${x.versao}</em></strong><small>${dia(x.data, "2-digit")} · receita de ${reais(r.receita)}${r.melhor ? `<br>${NOME[r.melhor.regime]}: ${reais(r.melhor.comparavel)} por ano` : ""}</small></div><div class="lista-acoes"><button type="button" class="verde" ${de("abrir")}>Abrir</button><button type="button" ${de("usar")}>Editar dados</button><button type="button" class="excluir" ${de("excluir")}>Excluir</button></div></li>`; }).join("")}</ul>`
+    : "<p>Nenhum relatório salvo ainda. Preencha os dados e clique em Gerar relatório: cada análise diferente vira uma nova versão.</p>"}
+  <p class="nota">Editar dados preenche os campos com os valores daquela versão, para um novo teste. Os relatórios ficam só neste navegador; para guardar ou enviar, abra e salve em PDF.</p>`;
+  if (!d.open) d.showModal();
+}
+$("lista").addEventListener("click", (ev) => {
+  const d = $<HTMLDialogElement>("lista"), b = (ev.target as HTMLElement).closest<HTMLElement>("[data-lista]");
+  if (!b) { if (ev.target === d) d.close(); return; }
+  const r = relatorios.find((x) => x.id === b.dataset.id), acao = b.dataset.lista;
+  if (acao === "fechar") d.close();
+  if (!r) return;
+  if (acao === "abrir") { d.close(); mostrarRelatorio(r); }
+  if (acao === "usar") {
+    const salvo = !temDados() || relatorios.some((x) => texto(x) === texto(cliente));
+    if (!salvo && !confirm("Os dados que estão nos campos ainda não têm relatório e serão substituídos. Continuar?")) return;
+    cliente = copiar(r); responsavel = r.responsavel; salvar(); d.close(); ir(0); avisar(`Campos preenchidos com a versão ${r.versao}. Altere o que quiser e gere um novo relatório.`);
+  }
+  if (acao === "excluir" && confirm(`Excluir ${empresaDe(r)}, versão ${r.versao}? Não é possível desfazer.`)) { relatorios = relatorios.filter((x) => x !== r); salvar(); desenharLista(); }
+});
 
 // ---------- Eventos ----------
 document.addEventListener("click", (ev) => {
@@ -183,7 +243,8 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.etapa) ir(Number(b.dataset.etapa));
   if (b.dataset.atalho) { const [i, j] = b.dataset.atalho.split(".").map(Number); for (const [c, v] of Object.entries(ETAPAS[etapa]!.blocos[i!]!.atalhos![j!]!.v)) { gravar(c, v); const el = document.querySelector<HTMLInputElement>(`[data-campo="${c}"]`); if (el) el.value = formatar(campos.get(c)!, v); } salvar(); atualizar(); }
   switch (b.dataset.acao) {
-    case "relatorio": abrirRelatorio(); break;
+    case "relatorio": gerarRelatorio(); break;
+    case "relatorios": desenharLista(); break;
     case "fechar": fecharRelatorio(); break;
     case "pdf": window.print(); break;
   }

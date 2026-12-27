@@ -6,7 +6,7 @@ import { esc, graficoCalendario, graficoCascata, graficoClientes, graficoComposi
 
 declare const __IMAGENS__: { corujaNegativa: string; corujaPositiva: string; assinaturaNegativa: string; assinaturaPositiva: string };
 export const imagens = __IMAGENS__;
-export interface Identificacao { responsavel: string; data: string }
+export interface Identificacao { responsavel: string; data: string; versao: number }
 
 export const PREMISSAS: [string, string, string][] = [
   ["Início da CBS e do IBS", "PIS e COFINS valem em janeiro e fevereiro de 2027. De 1º de março em diante, CBS de 10,40% e IBS de 0,10%.", "Resolução do Senado 61/2026; LC 214/2025, art. 347; STF, ADIs 8.053 e 8.071 (acordo homologado em 21/12/2026, pendente de exame pelo Plenário)"],
@@ -122,7 +122,7 @@ export function montarRelatorio(e: Entrada, p: Parametros, id: Identificacao): s
 
   const total = paginas.length + 1;
   const capa = `<section class="pagina capa"><img class="marca-dagua" src="${imagens.corujaNegativa}" alt=""><div class="capa-topo"><img src="${imagens.corujaNegativa}" alt=""><img src="${imagens.assinaturaNegativa}" alt="Sabores Estratégicos"></div>
-    <div class="capa-meio"><span>Planejamento tributário</span><h1>Diagnóstico<br>Tributário</h1><i></i><h2>${nome}</h2><p>${esc(e.atividade)}</p></div>
+    <div class="capa-meio"><span>Planejamento tributário · Versão ${id.versao}</span><h1>Diagnóstico<br>Tributário</h1><i></i><h2>${nome}</h2><p>${esc(e.atividade)}</p></div>
     <div class="capa-pe"><div><span>Data</span>${esc(id.data)}</div>${id.responsavel ? `<div><span>Responsável</span>${esc(id.responsavel)}</div>` : ""}<div><span>Contato</span>${esc(ct.emailSuporte ?? "")}<br>@${esc(ct.instagram ?? "")}</div></div></section>`;
   return capa + paginas.map((x, i) => `${x}<footer><span>Sabores Estratégicos · ${i === paginas.length - 1 ? `${esc(em.razaoSocial)} · CNPJ ${esc(em.cnpj)}` : "Diagnóstico Tributário"}</span><span>${i + 2} de ${total}</span></footer></section>`).join("");
 }

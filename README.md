@@ -10,6 +10,8 @@ Sistema de diagnóstico rápido, com base na planilha "Planejamento Tributário 
 
 A ferramenta é usada pela própria empresa. O preenchimento fica guardado só no navegador em uso e reaparece na próxima visita; nada é enviado para fora.
 
+Cada relatório gerado com dados diferentes vira uma nova versão da empresa em **Meus relatórios**. Dali é possível abrir de novo, salvar em PDF ou usar os dados daquela versão para outro teste. O sistema guarda os dados, não o arquivo PDF, e monta o relatório outra vez ao abrir.
+
 ## Manutenção
 
 | O quê | Onde |
